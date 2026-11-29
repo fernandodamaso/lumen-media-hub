@@ -293,8 +293,9 @@ Useful flags:
 .\install.ps1 -Mode both -Gpu
 ```
 
-For Trakt Discover, set `TRAKT_CLIENT_ID` and `TRAKT_CLIENT_SECRET` in the
-local `.env`, then run `.\install.ps1 -Mode connect-trakt`. The backend stores
+For Trakt Discover, set `TRAKT_CLIENT_ID` in the local `.env` (add
+`TRAKT_CLIENT_SECRET` only for a confidential app; public/PKCE apps have none),
+then run `.\install.ps1 -Mode connect-trakt`. The backend stores
 access and refresh tokens under the writable `/state` mount and replaces both
 tokens atomically. Its private watched cache keeps only typed movie/show
 identities for 15 minutes; raw history is never persisted. A stale cache keeps

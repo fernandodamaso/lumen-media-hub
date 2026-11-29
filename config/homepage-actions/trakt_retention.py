@@ -533,7 +533,7 @@ class TraktRetentionRunner:
 
     def _clients(self):
         if self.trakt is None:
-            if not settings.TRAKT_CLIENT_ID or not settings.TRAKT_CLIENT_SECRET:
+            if not settings.TRAKT_CLIENT_ID:
                 raise TraktAuthError()
             self.trakt = TraktClient(
                 settings.TRAKT_CLIENT_ID,
@@ -869,7 +869,7 @@ def _validated_interval(interval_seconds):
 
 def start_trakt_retention_scheduler(interval_seconds=None, *, run_cycle=None):
     """Start only when the explicit feature flag is enabled."""
-    if not settings.TRAKT_RETENTION_ENABLED or not settings.TRAKT_CLIENT_ID or not settings.TRAKT_CLIENT_SECRET:
+    if not settings.TRAKT_RETENTION_ENABLED or not settings.TRAKT_CLIENT_ID:
         return False
     interval = _validated_interval(
         settings.TRAKT_RETENTION_INTERVAL_SECONDS

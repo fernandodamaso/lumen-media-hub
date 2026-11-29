@@ -480,8 +480,9 @@ def run_connect_trakt(
     resolved_token_path = Path(token_path) if token_path is not None else resolve_token_path(host_root, values)
 
     client_id = values.get("TRAKT_CLIENT_ID", "")
+    # Optional: public/PKCE Trakt apps are issued a client ID only.
     client_secret = values.get("TRAKT_CLIENT_SECRET", "")
-    if not client_id or not client_secret:
+    if not client_id:
         error = InvalidInputError("Set Trakt client credentials in .env before connecting")
         return _failed_result(token_path=resolved_token_path, dry_run=dry_run, error=error)
 

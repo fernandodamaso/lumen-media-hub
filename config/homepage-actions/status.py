@@ -314,7 +314,8 @@ def _retention_status():
 
 
 def _trakt_status():
-    configured = bool(settings.TRAKT_CLIENT_ID and settings.TRAKT_CLIENT_SECRET)
+    # Trakt issues public (PKCE) apps a client ID only; a client secret is optional.
+    configured = bool(settings.TRAKT_CLIENT_ID)
     if not configured:
         return {"configured": False, "auth": "unconfigured", "health": "unavailable", "expiresAt": None}
     try:

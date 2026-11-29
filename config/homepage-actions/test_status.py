@@ -210,6 +210,21 @@ class StatusTests(unittest.TestCase):
         store.replace(TraktTokenState("access", "refresh", time.time() + 10, time.time()))
         self.assertEqual(status.build_operational_status()["trakt"]["auth"], "expired")
 
+    def test_trakt_is_configured_with_a_public_client_id_only(self):
+        config.TRAKT_CLIENT_ID = "client-id"
+        config.TRAKT_CLIENT_SECRET = ""
+        TraktTokenStore(config.TRAKT_TOKEN_PATH).replace(
+            TraktTokenState("access", "refresh", time.time() + 3600, time.time())
+        )
+        trakt = status.build_operational_status()["trakt"]
+        self.assertTrue(trakt["configured"])
+        self.assertEqual(trakt["auth"], "healthy")
+
+        config.TRAKT_CLIENT_ID = ""
+        unconfigured = status.build_operational_status()["trakt"]
+        self.assertFalse(unconfigured["configured"])
+        self.assertEqual(unconfigured["auth"], "unconfigured")
+
     def test_failed_cycle_overrides_old_success(self):
         config.VERIFIED_CLEANUP_ENABLED = True
         with open(config.VERIFIED_CLEANUP_STATE_PATH, "w", encoding="utf-8") as handle:

@@ -137,6 +137,41 @@ class TraktClientTests(unittest.TestCase):
         self.assertEqual(json.loads(refresh_call[3].decode("utf-8"))["grant_type"], "refresh_token")
         self.assertEqual(TraktTokenStore(self.path).load().access_token, "access-new")
 
+    def test_public_client_refresh_omits_empty_client_secret(self):
+        def transport(method, url, headers, body):
+            self.calls.append((method, url, headers, body))
+            if url.endswith("/oauth/token"):
+                return FakeResponse(
+                    200,
+                    {"access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600},
+                )
+            return FakeResponse(200, {"ok": True})
+
+        client = TraktClient(
+            client_id="client-id", token_path=self.path, transport=transport, clock=lambda: self.now
+        )
+        self.assertEqual(client.get("/recommendations/movies"), {"ok": True})
+        refresh_call = next(call for call in self.calls if call[1].endswith("/oauth/token"))
+        payload = json.loads(refresh_call[3].decode("utf-8"))
+        self.assertEqual(payload["client_id"], "client-id")
+        self.assertNotIn("client_secret", payload)
+
+    def test_confidential_client_refresh_includes_client_secret(self):
+        def transport(method, url, headers, body):
+            self.calls.append((method, url, headers, body))
+            if url.endswith("/oauth/token"):
+                return FakeResponse(
+                    200,
+                    {"access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600},
+                )
+            return FakeResponse(200, {"ok": True})
+
+        self.assertEqual(self.client(transport).get("/recommendations/movies"), {"ok": True})
+        refresh_call = next(call for call in self.calls if call[1].endswith("/oauth/token"))
+        payload = json.loads(refresh_call[3].decode("utf-8"))
+        self.assertEqual(payload["client_id"], "client-id")
+        self.assertEqual(payload["client_secret"], "client-secret")
+
     def test_401_refreshes_and_retries_once(self):
         responses = [FakeResponse(401, {}), FakeResponse(200, {"items": [1]})]
 
@@ -387,6 +422,49 @@ class TraktDeviceAuthorizationTests(unittest.TestCase):
         self.assertEqual(calls[-1][2]["User-Agent"], "media-stack-dashboard/1.0")
         self.assertTrue(any("ABCD" in message for message in self.output))
         self.assertFalse(any("access-new" in message or "refresh-new" in message for message in self.output))
+
+    def test_public_client_device_poll_omits_empty_client_secret(self):
+        responses = [
+            (200, {"device_code": "device", "user_code": "ABCD", "verification_url": "https://trakt.tv/activate", "expires_in": 100, "interval": 1}),
+            (200, {"access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600}),
+        ]
+        calls = []
+
+        def transport(method, url, headers, body):
+            calls.append((method, url, headers, body))
+            return responses.pop(0)
+
+        authorizer = TraktDeviceAuthorizer(
+            "client-id", token_path=self.path, transport=transport,
+            clock=lambda: self.now, sleep=lambda _: None,
+        )
+        state = authorizer.authorize()
+        self.assertEqual(state.access_token, "access-new")
+        self.assertEqual(calls[-1][1], "https://auth.trakt.tv/oauth/device/token")
+        poll_payload = json.loads(calls[-1][3].decode("utf-8"))
+        self.assertEqual(poll_payload["client_id"], "client-id")
+        self.assertEqual(poll_payload["code"], "device")
+        self.assertNotIn("client_secret", poll_payload)
+
+    def test_confidential_client_device_poll_includes_client_secret(self):
+        responses = [
+            (200, {"device_code": "device", "user_code": "ABCD", "verification_url": "https://trakt.tv/activate", "expires_in": 100, "interval": 1}),
+            (200, {"access_token": "access-new", "refresh_token": "refresh-new", "expires_in": 3600}),
+        ]
+        calls = []
+
+        def transport(method, url, headers, body):
+            calls.append((method, url, headers, body))
+            return responses.pop(0)
+
+        authorizer = TraktDeviceAuthorizer(
+            "client-id", token_path=self.path, transport=transport,
+            client_secret="client-secret", clock=lambda: self.now, sleep=lambda _: None,
+        )
+        self.assertEqual(authorizer.authorize().access_token, "access-new")
+        poll_payload = json.loads(calls[-1][3].decode("utf-8"))
+        self.assertEqual(poll_payload["client_id"], "client-id")
+        self.assertEqual(poll_payload["client_secret"], "client-secret")
 
     def test_denial_and_expiry_preserve_previous_state(self):
         original = TraktTokenStore(self.path).load()

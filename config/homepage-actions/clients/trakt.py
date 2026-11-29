@@ -180,17 +180,18 @@ class TraktClient:
         raise TraktAuthError()
 
     def _refresh_locked(self, state):
-        if not state.refresh_token or not self.client_id or not self.client_secret:
+        if not state.refresh_token or not self.client_id:
             raise TraktAuthError()
-        body = json.dumps(
-            {
-                "refresh_token": state.refresh_token,
-                "client_id": self.client_id,
-                "client_secret": self.client_secret,
-                "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
-                "grant_type": "refresh_token",
-            }
-        ).encode("utf-8")
+        payload = {
+            "refresh_token": state.refresh_token,
+            "client_id": self.client_id,
+            "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
+            "grant_type": "refresh_token",
+        }
+        # Public (PKCE) apps have no client secret; confidential apps still send it.
+        if self.client_secret:
+            payload["client_secret"] = self.client_secret
+        body = json.dumps(payload).encode("utf-8")
         response = self._call(
             "POST",
             "https://auth.trakt.tv/oauth/token",
@@ -325,7 +326,7 @@ class TraktDeviceAuthorizer:
         raise RuntimeError("invalid Trakt transport response")
 
     def authorize(self, output=None):
-        if not self.client_id or not self.client_secret:
+        if not self.client_id:
             raise TraktAuthError("reconnect_required")
         response = self._call(
             "POST",
@@ -352,14 +353,16 @@ class TraktDeviceAuthorizer:
         if output:
             output("Open " + verification_url)
             output("Enter device code " + str(user_code))
+        # Public (PKCE) apps omit the secret; confidential apps keep sending it.
+        poll_payload = {"code": device_code, "client_id": self.client_id}
+        if self.client_secret:
+            poll_payload["client_secret"] = self.client_secret
         while self.clock() < deadline:
             self.sleep(interval)
             poll = self._call(
                 "POST",
                 "https://auth.trakt.tv/oauth/device/token",
-                json.dumps(
-                    {"code": device_code, "client_id": self.client_id, "client_secret": self.client_secret}
-                ).encode("utf-8"),
+                json.dumps(poll_payload).encode("utf-8"),
             )
             if poll.status == 200 and isinstance(poll.payload, dict):
                 access = poll.payload.get("access_token")

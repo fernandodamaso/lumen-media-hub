@@ -227,7 +227,8 @@ npm run test:smoke
 ### Trakt authentication and watched cache
 
 `homepage-actions` owns Trakt OAuth. Run `install.ps1 -Mode connect-trakt` once
-with the local `TRAKT_CLIENT_ID` and `TRAKT_CLIENT_SECRET`; it atomically saves
+with the local `TRAKT_CLIENT_ID` (plus `TRAKT_CLIENT_SECRET` only for a
+confidential app; public/PKCE apps have no secret); it atomically saves
 the renewable access/refresh-token state in the ignored host directory mounted
 as writable `/state`. The backend application mount remains read-only, and no
 OAuth credential reaches Angular, Nginx, logs, or browser responses.

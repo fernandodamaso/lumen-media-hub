@@ -276,7 +276,7 @@ class TraktDeviceAuthorizer:
             raise InvalidInputError("Trakt authorization request failed") from exc
 
     def authorize(self, output: Callable[[str], Any] | None = None) -> TraktTokenState:
-        if not self.client_id or not self.client_secret:
+        if not self.client_id:
             raise TraktAuthorizationError()
 
         device = self._call("POST", DEVICE_CODE_URL, {"client_id": self.client_id})
@@ -306,17 +306,17 @@ class TraktDeviceAuthorizer:
             output(f"Open {verification_url}")
             output(f"Enter device code {user_code}")
 
+        # Public (PKCE) apps have no client secret; confidential apps still send it.
+        poll_body = {"code": device_code, "client_id": self.client_id}
+        if self.client_secret:
+            poll_body["client_secret"] = self.client_secret
         deadline = self.clock() + expires_in
         while self.clock() < deadline:
             self.sleep(interval)
             poll = self._call(
                 "POST",
                 DEVICE_TOKEN_URL,
-                {
-                    "code": device_code,
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                },
+                poll_body,
             )
             if poll.status == 200:
                 if not isinstance(poll.payload, Mapping):
@@ -480,8 +480,9 @@ def run_connect_trakt(
     resolved_token_path = Path(token_path) if token_path is not None else resolve_token_path(host_root, values)
 
     client_id = values.get("TRAKT_CLIENT_ID", "")
+    # Optional: public/PKCE Trakt apps are issued a client ID only.
     client_secret = values.get("TRAKT_CLIENT_SECRET", "")
-    if not client_id or not client_secret:
+    if not client_id:
         error = InvalidInputError("Set Trakt client credentials in .env before connecting")
         return _failed_result(token_path=resolved_token_path, dry_run=dry_run, error=error)
 

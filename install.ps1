@@ -418,9 +418,10 @@ function Invoke-TraktDeviceAuthorization {
   }
   $envMap = Get-EnvMap ([string[]](Get-Content $EnvFile))
   $clientId = Get-ConfiguredEnvValue $envMap 'TRAKT_CLIENT_ID'
+  # Optional: public/PKCE Trakt apps are issued a client ID only.
   $clientSecret = Get-ConfiguredEnvValue $envMap 'TRAKT_CLIENT_SECRET'
-  if (-not $clientId -or -not $clientSecret) {
-    throw 'Set TRAKT_CLIENT_ID and TRAKT_CLIENT_SECRET in the local .env before connecting Trakt.'
+  if (-not $clientId) {
+    throw 'Set TRAKT_CLIENT_ID in the local .env before connecting Trakt.'
   }
 
   $statePath = Get-TraktTokenStatePath $envMap
@@ -448,9 +449,12 @@ function Invoke-TraktDeviceAuthorization {
   $tokenResponse = $null
   while ([DateTime]::UtcNow -lt $deadline) {
     Start-Sleep -Seconds $interval
+    $pollRequest = @{ code = $deviceBody.device_code; client_id = $clientId }
+    # Confidential apps still send the secret; public/PKCE apps omit it.
+    if ($clientSecret) { $pollRequest['client_secret'] = $clientSecret }
     $poll = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'https://auth.trakt.tv/oauth/device/token' `
       -ContentType 'application/json' `
-      -Body (@{ code = $deviceBody.device_code; client_id = $clientId; client_secret = $clientSecret } | ConvertTo-Json -Compress) -SkipHttpErrorCheck
+      -Body ($pollRequest | ConvertTo-Json -Compress) -SkipHttpErrorCheck
     $pollBody = $null
     if ($poll.Content) { try { $pollBody = $poll.Content | ConvertFrom-Json } catch { $pollBody = $null } }
     if ($poll.StatusCode -eq 200 -and $pollBody -and $pollBody.access_token -and $pollBody.refresh_token -and $pollBody.expires_in) {

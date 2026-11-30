@@ -191,7 +191,8 @@ IF YOU HAVE QUESTIONS, USE THE AskUserQuestion TOOL. Do not ask questions as pla
 ## Stack Management & Safety
 - Check free storage on `notebook` before proposing new downloads (minimum 75 GiB free required).
 - Proposing downloads: present title, year, size, and target directory. Queueing requires Fernando's confirmation.
-- NEVER delete media files, cancel active downloads, or wipe configuration without an explicit confirmation card.
+- NEVER delete media files, cancel active downloads, or wipe configuration without an explicit confirmation card. Exception: the Lumen `Notebook media stack watch` routine may delete media Jellyfin marks played through `scripts/watched_cleanup.py`, only while free space is below 100 GiB and only under that script's guards (watched only, 14-day grace, 30 files per run, 40% cap).
+- Exception for downloads that cannot finish: the same routine may replace a dead torrent through `scripts/download_doctor.py` (no connected seeds, no download speed, stalled 45 min at 0.0%, 6 h above 0.0%, or 15 min on an error), removing that torrent and its files, blocklisting the release and searching again, at most 3 times per episode or movie in 24 hours. Complete, paused and seeded torrents are never touched. Fernando approved this as routine work in his message of 2026-11-30.
 
 ## Coding Agent Delegation (T3 Code)
 - When code changes or bug fixes are needed in `lumen-media-hub`:
